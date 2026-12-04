@@ -1,0 +1,32 @@
+- name: node_exporter on the web server
+  hosts: web
+  become: true
+  roles:
+    - prometheus.prometheus.node_exporter
+
+- name: Prometheus and Grafana on the monitoring server
+  hosts: monitoring
+  become: true
+  tasks:
+    - name: Create the monitoring folder
+      ansible.builtin.file:
+        path: /opt/monitoring
+        state: directory
+        mode: "0755"
+
+    - name: Copy prometheus.yaml
+      ansible.builtin.copy:
+        src: files/prometheus.yaml
+        dest: /opt/monitoring/prometheus.yaml
+        mode: "0644"
+
+    - name: Copy compose.yaml
+      ansible.builtin.copy:
+        src: files/compose.yaml
+        dest: /opt/monitoring/compose.yaml
+        mode: "0644"
+
+    - name: Start Prometheus and Grafana
+      community.docker.docker_compose_v2:
+        project_src: /opt/monitoring
+        state: present
