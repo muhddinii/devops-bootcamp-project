@@ -8,23 +8,34 @@
   hosts: monitoring
   become: true
   tasks:
-    - name: Create the monitoring folder
+    - name: Create the folders
       ansible.builtin.file:
-        path: /opt/monitoring
+        path: "{{ item }}"
         state: directory
         mode: "0755"
+      loop:
+        - /opt/monitoring
+        - /opt/monitoring/grafana
+        - /opt/monitoring/grafana/dashboards
 
-    - name: Copy prometheus.yaml
+    - name: Copy the config files
       ansible.builtin.copy:
-        src: files/prometheus.yaml
-        dest: /opt/monitoring/prometheus.yaml
+        src: "{{ item.src }}"
+        dest: "/opt/monitoring/{{ item.dest }}"
         mode: "0644"
+      loop:
+        - { src: files/prometheus.yaml, dest: prometheus.yaml }
+        - { src: files/compose.yaml, dest: compose.yaml }
+        - { src: files/grafana/datasources.yaml, dest: grafana/datasources.yaml }
+        - { src: files/grafana/dashboards.yaml, dest: grafana/dashboards.yaml }
+        - { src: files/grafana/web-server.json, dest: grafana/dashboards/web-server.json }
 
-    - name: Copy compose.yaml
+    - name: Write the Grafana password file
       ansible.builtin.copy:
-        src: files/compose.yaml
-        dest: /opt/monitoring/compose.yaml
-        mode: "0644"
+        content: "GRAFANA_PASSWORD={{ grafana_password }}\n"
+        dest: /opt/monitoring/.env
+        mode: "0600"
+      no_log: true
 
     - name: Start Prometheus and Grafana
       community.docker.docker_compose_v2:
