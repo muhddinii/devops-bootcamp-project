@@ -1,0 +1,34 @@
+- name: Cloudflare Tunnel on the monitoring server
+  hosts: monitoring
+  become: true
+  tasks:
+    - name: Create the folder
+      ansible.builtin.file:
+        path: /opt/cloudflared
+        state: directory
+        mode: "0755"
+
+    - name: Write the tunnel token file
+      ansible.builtin.copy:
+        content: "TUNNEL_TOKEN={{ tunnel_token }}\n"
+        dest: /opt/cloudflared/.env
+        mode: "0600"
+      no_log: true
+
+    - name: Write the compose file
+      ansible.builtin.copy:
+        dest: /opt/cloudflared/compose.yaml
+        content: |
+          services:
+            cloudflared:
+              image: cloudflare/cloudflared:latest
+              command: tunnel --no-autoupdate run
+              network_mode: host
+              restart: unless-stopped
+              environment:
+                - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+
+    - name: Start cloudflared
+      community.docker.docker_compose_v2:
+        project_src: /opt/cloudflared
+        state: present
